@@ -1,0 +1,6 @@
+{
+  "appHost": {
+    "path": "battleship.AppHost/battleship.AppHost.csproj"
+  },
+  "channel": "stable"
+}

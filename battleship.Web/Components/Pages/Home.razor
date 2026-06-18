@@ -1,0 +1,200 @@
+@page "/"
+
+@rendermode InteractiveServer
+
+@inject BattleshipApiClient BattleshipApiClient
+
+<PageTitle>Battleship</PageTitle>
+
+<h1 class="page-title">Battleship</h1>
+
+<div class="status-bar">
+    @if (_gameId is not null)
+    {
+        <span>Shots fired: @_shotsFired</span>
+        <span>Ships remaining: @_shipsRemaining</span>
+    }
+    <button class="new-game-button" @onclick="StartNewGame">New Game</button>
+</div>
+
+@if (_message is not null)
+{
+    <p class="message @(_gameWon ? "message-win" : "")">@_message</p>
+}
+
+
+@if (_grid is null)
+{
+    <p class="message">Loading board...</p>
+}
+else
+{
+    <div class="board-wrapper">
+        <div class="board @(_gameWon ? "board-disabled" : "")">
+            @for (var row = 0; row < _boardSize; row++)
+            {
+                var capturedRow = row;
+                <div class="board-row">
+                    @for (var col = 0; col < _boardSize; col++)
+                    {
+                        var capturedCol = col;
+                        <div class="cell @CellClass(_grid[capturedRow][capturedCol])"
+                             @onclick="() => OnCellClicked(capturedRow, capturedCol)">
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+
+
+
+<style>
+    .page-title {
+        text-align: center;
+    }
+
+    .status-bar {
+        display: flex;
+        justify-content: center;
+        gap: 1.5rem;
+        align-items: center;
+        margin-bottom: 0.5rem;
+    }
+
+    .message {
+        text-align: center;
+        font-weight: bold;
+    }
+
+    .message-win {
+        color: #2e7d32;
+    }
+
+    .board-wrapper {
+        display: flex;
+        justify-content: center;
+    }
+
+    .board {
+        display: inline-block;
+        border: 2px solid #333;
+    }
+
+    .board-disabled {
+        pointer-events: none;
+        opacity: 0.85;
+    }
+
+    .board-row {
+        display: flex;
+    }
+
+    .cell {
+        width: 32px;
+        height: 32px;
+        border: 1px solid #999;
+        box-sizing: border-box;
+        cursor: pointer;
+    }
+
+    .cell-water {
+        background-color: #cde6f7; /* "water" */
+    }
+
+    .cell-water:hover {
+        background-color: #a9d3ed;
+    }
+
+    .cell-miss {
+        background-color: #ffffff;
+        cursor: default;
+    }
+
+    .cell-hit {
+        background-color: #ff6b6b;
+        cursor: default;
+    }
+</style>
+
+@code {
+    private Guid? _gameId;
+    private int _boardSize = 10;
+    private CellState[][]? _grid;
+    private int _shotsFired;
+    private int _shipsRemaining;
+    private bool _gameWon;
+    private bool _busy;
+    private string? _message;
+
+    protected override async Task OnInitializedAsync() => await StartNewGame();
+    
+    private async Task StartNewGame()
+    {
+        _message = null;
+        _gameWon = false;
+        _shotsFired = 0;
+        _grid = null;
+
+        var game = await BattleshipApiClient.CreateGameAsync();
+        _gameId = game.GameId;
+        _boardSize = game.BoardSize;
+        _grid = CreateEmptyGrid(_boardSize);
+
+        var state = await BattleshipApiClient.GetGameAsync(_gameId.Value);
+        _shipsRemaining = state.ShipsRemaining;
+    }
+
+    private static CellState[][] CreateEmptyGrid(int size)
+    {
+        var grid = new CellState[size][];
+        for (var row = 0; row < size; row++)
+            grid[row] = new CellState[size];
+        return grid;
+    }
+
+    private async Task OnCellClicked(int row, int col)
+    {
+        if (_busy || _gameWon || _gameId is null || _grid is null) return;
+        if (_grid[row][col] != CellState.Empty) return;
+
+        _busy = true;
+        try
+        {
+            var result = await BattleshipApiClient.FireShotAsync(_gameId.Value, x: col, y: row);
+
+            _grid[row][col] = result.Result switch
+            {
+                "miss" => CellState.Miss,
+                "sunk" => CellState.Sunk,
+                _ => CellState.Hit
+            };
+
+            _shotsFired = result.ShotsFired;
+            _shipsRemaining = result.ShipsRemaining;
+
+            if (result.GameWon)
+            {
+                _gameWon = true;
+                _message = "You win! All ships sunk.";
+            }
+            else if (result.Result == "sunk")
+            {
+                _message = $"{result.SunkShip} sunk!";
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string CellClass(CellState state) => state switch
+    {
+        CellState.Miss => "cell-miss",
+        CellState.Hit or CellState.Sunk => "cell-hit",
+        _ => "cell-water"
+    };
+}
