@@ -6,7 +6,7 @@ namespace battleship.Tests;
 public class ShotResolutionTests
 {
     private static Game CreateGame() =>
-        new(Guid.NewGuid(), TestFleet.BoardSize, TestFleet.Ships, TestFleet.Rng());
+        new(Guid.NewGuid(), TestFleet.BoardSize, TestFleet.Ships, TestFleet.Rng(), allowAdjacentShips: true);
 
     [Test]
     public void Fire_OnEmptyCell_ReturnsMiss()

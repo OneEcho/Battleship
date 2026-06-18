@@ -10,7 +10,7 @@ namespace battleship.Tests;
 public class GameControllerTests
 {
     private static Game CreateTestGame() =>
-        new(Guid.NewGuid(), TestFleet.BoardSize, TestFleet.Ships, TestFleet.Rng());
+        new(Guid.NewGuid(), TestFleet.BoardSize, TestFleet.Ships, TestFleet.Rng(), allowAdjacentShips: true);
 
     [Test]
     public void CreateGame_ReturnsOkWithGameDetails()

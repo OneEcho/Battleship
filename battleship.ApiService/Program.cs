@@ -1,3 +1,4 @@
+using battleship.ApiService.Configuration;
 using battleship.ApiService.Persistence;
 using battleship.ApiService.Randomness;
 using battleship.ApiService.Services;
@@ -31,6 +32,9 @@ else
     var sqlitePath = Path.Combine(builder.Environment.ContentRootPath, "battleship-fallback.db");
     builder.Services.AddDbContext<GameDbContext>(o => o.UseSqlite($"Data Source={sqlitePath}"));
 }
+
+var gameConfig = builder.Configuration.GetSection("GameConfig").Get<GameConfig>();
+builder.Services.AddSingleton(gameConfig!);
 
 builder.Services.AddSingleton<IRandomNumberGenerator, SystemRandomNumberGenerator>();
 builder.Services.AddSingleton<IGameStore, InMemoryGameStore>();

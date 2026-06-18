@@ -16,6 +16,6 @@ public class SummariesController(GameDbContext db) : ControllerBase
             .Select(s => new GameSummaryResponse(s.Id, s.GameId, s.BoardSize, s.ShipCount, s.TotalShots, s.CompletedAtUtc))
             .ToListAsync();
 
-        return Ok(summaries.OrderBy(s => s.TotalShots));
+        return Ok(summaries.OrderBy(s => s.TotalShots).ToList());
     }
 }

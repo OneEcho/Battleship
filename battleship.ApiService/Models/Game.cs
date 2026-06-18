@@ -6,26 +6,24 @@ public class Game
 {
     private readonly Board _board;
     private readonly HashSet<Position> _shotPositions = new();
-    private readonly object _lock = new();
+    private readonly Lock _lock = new();
 
-    public Game(Guid id, int boardSize, IReadOnlyList<ShipSpec> fleet, IRandomNumberGenerator rng)
+    public Game(Guid id, int boardSize, IReadOnlyList<ShipSpec> fleet, IRandomNumberGenerator rng, bool allowAdjacentShips)
     {
         Id = id;
         BoardSize = boardSize;
         ShipCount = fleet.Count;
-        CreatedAtUtc = DateTime.UtcNow;
-        _board = new Board(boardSize);
+        _board = new Board(boardSize, allowAdjacentShips);
         _board.PlaceFleet(fleet, rng);
     }
 
     public Guid Id { get; }
     public int BoardSize { get; }
     public int ShipCount { get; }
-    public DateTime CreatedAtUtc { get; }
     public DateTime? CompletedAtUtc { get; private set; }
 
     public int ShotsFired => _shotPositions.Count;
-    public bool IsWon => _board.AllSunk;
+    public bool IsWon => _board.Ships.All(ship => ship.IsSunk);
     public int ShipsRemaining => _board.Ships.Count(s => !s.IsSunk);
 
     public ShotResult Fire(Position position)
@@ -62,9 +60,9 @@ public class Game
 
     public CellState[][] GetPublicGrid()
     {
-        var grid = new CellState[_board.Size][];
-        for (var row = 0; row < _board.Size; row++)
-            grid[row] = new CellState[_board.Size];
+        var grid = new CellState[BoardSize][];
+        for (var row = 0; row < BoardSize; row++)
+            grid[row] = new CellState[BoardSize];
 
         foreach (var position in _shotPositions)
         {

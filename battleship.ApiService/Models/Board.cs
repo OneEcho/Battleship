@@ -5,17 +5,22 @@ namespace battleship.ApiService.Models;
 public class Board
 {
     private const int MaxPlacementAttemptsPerShip = 10_000;
+    private static readonly int[] Offsets = [-1, 0, 1];
 
     private readonly List<Ship> _ships = [];
+    private readonly bool _allowAdjacentShips;
+    private readonly int _size;
 
-    public Board(int size) => Size = size;
-    
-    public int Size { get; }
+    public Board(int size, bool allowAdjacentShips = true)
+    {
+        _size = size;
+        _allowAdjacentShips = allowAdjacentShips;
+    }
+
     public IReadOnlyList<Ship> Ships => _ships;
-    public bool AllSunk => _ships.Count > 0 && _ships.All(s => s.IsSunk);
 
     public bool InBounds(Position p) =>
-        p.Row >= 0 && p.Row < Size && p.Column >= 0 && p.Column < Size;
+        p.Row >= 0 && p.Row < _size && p.Column >= 0 && p.Column < _size;
 
     public Ship? ShipAt(Position position) => _ships.FirstOrDefault(s => s.Occupies(position));
 
@@ -32,8 +37,8 @@ public class Board
         for (var attempt = 0; attempt < MaxPlacementAttemptsPerShip; attempt++)
         {
             var horizontal = rng.Next(0, 2) == 0;
-            var maxRow = horizontal ? Size - 1 : Size - spec.Length;
-            var maxCol = horizontal ? Size - spec.Length : Size - 1;
+            var maxRow = horizontal ? _size - 1 : _size - spec.Length;
+            var maxCol = horizontal ? _size - spec.Length : _size - 1;
 
             if (maxRow < 0 || maxCol < 0) continue;
 
@@ -46,12 +51,27 @@ public class Board
                     : new Position(startRow + i, startCol))
                 .ToList();
 
+            if (!_allowAdjacentShips)
+            {
+                var adjacentPositions = new List<Position>();
+
+                foreach (var p in positions)
+                foreach (var dRow in Offsets)
+                foreach (var dCol in Offsets)
+                {
+                    if (dRow == 0 && dCol == 0) continue;
+                    adjacentPositions.Add(new Position(Row: p.Row + dRow, Column: p.Column + dCol));
+                }
+
+                if (_ships.Any(s => adjacentPositions.Any(s.Occupies))) continue;
+            }
+
             if (_ships.Any(s => positions.Any(s.Occupies))) continue;
 
             return new Ship(spec.Name, positions);
         }
 
         throw new InvalidOperationException(
-            $"Could not place ship '{spec.Name}' (length {spec.Length}) on a {Size}x{Size} board.");
+            $"Could not place ship '{spec.Name}' (length {spec.Length}) on a {_size}x{_size} board.");
     }
 }

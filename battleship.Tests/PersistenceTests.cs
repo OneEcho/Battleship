@@ -1,3 +1,4 @@
+using battleship.ApiService.Configuration;
 using battleship.ApiService.Models;
 using battleship.ApiService.Persistence;
 using battleship.ApiService.Randomness;
@@ -24,9 +25,9 @@ public class PersistenceTests
         var dbOptions = new DbContextOptionsBuilder<GameDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        using var db = new GameDbContext(dbOptions);
+        await using var db = new GameDbContext(dbOptions);
 
-        var gameService = new GameService(new InMemoryGameStore(), new SystemRandomNumberGenerator(seed), db);
+        var gameService = new GameService(new InMemoryGameStore(), new SystemRandomNumberGenerator(seed), db, new GameConfig());
         var game = gameService.CreateGame(boardSize);
 
         ShotResult? lastResult = null;
@@ -52,7 +53,7 @@ public class PersistenceTests
             .Options;
         using var db = new GameDbContext(dbOptions);
 
-        var gameService = new GameService(new InMemoryGameStore(), new SystemRandomNumberGenerator(1), db);
+        var gameService = new GameService(new InMemoryGameStore(), new SystemRandomNumberGenerator(1), db, new GameConfig());
         var game = gameService.CreateGame(10);
 
         await gameService.FireShotAsync(game.Id, new Position(0, 0));

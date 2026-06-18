@@ -1,10 +1,11 @@
+using battleship.ApiService.Configuration;
 using battleship.ApiService.Models;
 using battleship.ApiService.Persistence;
 using battleship.ApiService.Randomness;
 
 namespace battleship.ApiService.Services;
 
-public class GameService(IGameStore gameStore, IRandomNumberGenerator rng, GameDbContext db) : IGameService
+public class GameService(IGameStore gameStore, IRandomNumberGenerator rng, GameDbContext db, GameConfig config) : IGameService
 {
     private const int DefaultBoardSize = 10;
 
@@ -18,7 +19,7 @@ public class GameService(IGameStore gameStore, IRandomNumberGenerator rng, GameD
             throw new ArgumentOutOfRangeException(nameof(boardSize),
                 $"Board size must be at least {longestShipLength} to fit the fleet.");
 
-        var game = new Game(Guid.NewGuid(), size, fleet, rng);
+        var game = new Game(Guid.NewGuid(), size, fleet, rng, config.AllowAdjacentShips);
         gameStore.Add(game);
         return game;
     }

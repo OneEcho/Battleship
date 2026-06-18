@@ -73,4 +73,31 @@ public class PlacementTests
 
         Assert.That(positionsA, Is.EqualTo(positionsB));
     }
+
+    [TestCase(1)]
+    [TestCase(2)]
+    [TestCase(42)]
+    [TestCase(12345)]
+    public void PlaceFleet_WithAdjacentShipsDisallowed_NoTwoShipsTouch(int seed)
+    {
+        var board = new Board(10, allowAdjacentShips: false);
+        board.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(seed));
+
+        foreach (var shipA in board.Ships)
+        foreach (var shipB in board.Ships)
+        {
+            if (shipA == shipB) continue;
+
+            foreach (var positionA in shipA.Positions)
+            foreach (var positionB in shipB.Positions)
+            {
+                var rowDistance = Math.Abs(positionA.Row - positionB.Row);
+                var colDistance = Math.Abs(positionA.Column - positionB.Column);
+
+                Assert.That(rowDistance > 1 || colDistance > 1, Is.True,
+                    $"Ship '{shipA.Name}' at {positionA} touches ship '{shipB.Name}' at {positionB}, " +
+                    "including diagonally.");
+            }
+        }
+    }
 }
