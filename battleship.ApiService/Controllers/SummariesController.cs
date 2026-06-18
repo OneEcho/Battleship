@@ -13,10 +13,9 @@ public class SummariesController(GameDbContext db) : ControllerBase
     public async Task<ActionResult<IReadOnlyList<GameSummaryResponse>>> GetSummaries()
     {
         var summaries = await db.GameSummaries
-            .OrderByDescending(s => s.CompletedAtUtc)
             .Select(s => new GameSummaryResponse(s.Id, s.GameId, s.BoardSize, s.ShipCount, s.TotalShots, s.CompletedAtUtc))
             .ToListAsync();
 
-        return Ok(summaries);
+        return Ok(summaries.OrderBy(s => s.TotalShots));
     }
 }

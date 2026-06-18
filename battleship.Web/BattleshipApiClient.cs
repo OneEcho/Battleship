@@ -22,6 +22,14 @@ public class BattleshipApiClient(HttpClient httpClient)
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<GameStateResponse>(ct))!;
     }
+
+    public async Task<IReadOnlyList<GameSummaryResponse>> GetGameSummariesAsync(CancellationToken ct = default)
+    {
+        var response = await httpClient.GetAsync("/summaries", ct);
+        response.EnsureSuccessStatusCode();
+        return (await response.Content.ReadFromJsonAsync<IReadOnlyList<GameSummaryResponse>>(
+            cancellationToken: ct))!;
+    }
 }
 
 public enum CellState
@@ -43,3 +51,11 @@ public record GameStateResponse(
     int ShipsRemaining,
     bool GameWon,
     CellState[][] Grid);
+
+public record GameSummaryResponse(
+    int Id,
+    Guid GameId,
+    int BoardSize,
+    int ShipCount,
+    int TotalShots,
+    DateTime CompletedAtUtc);

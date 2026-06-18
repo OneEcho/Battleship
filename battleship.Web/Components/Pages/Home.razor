@@ -48,6 +48,37 @@ else
     </div>
 }
 
+<div class="leaderboard-container">
+    <h2>Leaderboard</h2>
+    
+    @if (_gameSummaries is null || _gameSummaries.Count == 0)
+    {
+        <p>No Games to display.</p>
+    }
+    else
+    {
+        <table class="leaderboard">
+            <thead>
+            <tr>
+                <th>Game Id</th>
+                <th>Total Shots</th>
+                <th>Completed at</th>
+            </tr>
+            </thead>
+            <tbody>
+            @foreach (var summary in _gameSummaries)
+            {
+                <tr>
+                    <th>@summary.GameId</th>
+                    <th>@summary.TotalShots</th>
+                    <th>@summary.CompletedAtUtc UTC</th>
+                </tr>
+            }
+            </tbody>
+        </table>
+    }
+</div>
+
 
 
 
@@ -117,6 +148,13 @@ else
         background-color: #ff6b6b;
         cursor: default;
     }
+    
+    .leaderboard-container {
+        padding-top: 32px;
+        text-align: center;
+        display: grid;
+        place-items: center;
+    }
 </style>
 
 @code {
@@ -128,9 +166,14 @@ else
     private bool _gameWon;
     private bool _busy;
     private string? _message;
+    private IReadOnlyList<GameSummaryResponse>? _gameSummaries; 
 
-    protected override async Task OnInitializedAsync() => await StartNewGame();
-    
+    protected override async Task OnInitializedAsync()
+    {
+        await StartNewGame();
+        await LoadLeaderBoard();
+    }
+
     private async Task StartNewGame()
     {
         _message = null;
@@ -145,6 +188,12 @@ else
 
         var state = await BattleshipApiClient.GetGameAsync(_gameId.Value);
         _shipsRemaining = state.ShipsRemaining;
+    }
+
+    private async Task LoadLeaderBoard()
+    {
+        _gameSummaries = await BattleshipApiClient.GetGameSummariesAsync();
+        _gameSummaries = _gameSummaries.OrderBy(s => s.TotalShots).ToList();
     }
 
     private static CellState[][] CreateEmptyGrid(int size)
@@ -179,6 +228,7 @@ else
             {
                 _gameWon = true;
                 _message = "You win! All ships sunk.";
+                await LoadLeaderBoard();
             }
             else if (result.Result == "sunk")
             {
