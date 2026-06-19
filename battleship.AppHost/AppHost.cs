@@ -1,5 +1,7 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
+builder.AddDockerComposeEnvironment("Development");
+
 var postgres = builder.AddPostgres("postgres").WithDataVolume();
 var battleshipDb = postgres.AddDatabase("battleshipdb");
 

@@ -25,13 +25,28 @@ The API project can also be run completely standalone:
 dotnet run --project battleship.ApiService
 ```
 
-At startup it tries to reach the Postgres connection string configured for local dev
-(`appsettings.Development.json`). If nothing is listening there within 2 seconds, it
-automatically falls back to a local SQLite file (`battleship-fallback.db`) instead, so the app
-always starts. Docker is not required.
+At startup it checks whether a `battleshipdb` Postgres connection string is configured. When the API is in
+standalone mode no connection string is, so it falls back to a local SQLite file (`battleship-fallback.db`) immediately. 
+
+When a connection string *is* configured (running via the AppHost or the published docker-compose),
+the API will attempt to connect to the Postgres database with a retry policy.
 
 The frontend (`battleship.Web`) resolves the API's address via Aspire service discovery, so it
 needs to run through the AppHost — it isn't meant to be started standalone.
+
+### Deploying to docker-compose
+
+Since this is a .NET Aspire solution, you can use this command to build the container images and deploy the app to docker
+```bash
+aspire deploy --apphost battleship.AppHost -e Development
+```
+
+After running the above command, you can use `docker compose` to run the whole stack
+
+```bash
+cd battleship.AppHost/aspire-output
+docker compose --env-file .env.Development up
+```
 
 ## Testing
 
@@ -45,15 +60,15 @@ layers, using EF Core's InMemory provider for persistence tests instead of a rea
 ## Architecture
 
 - **`battleship.ApiService/Models`** - contains the model classes that represent the core game logic
-- **`battleship.ApiService/Randomness`** - `IRandomNumberGenerator` abstraction. Production uses
+- **`battleship.ApiService/Randomness`** - `IRandomNumberGenerator` abstraction. App uses
   `Random.Shared`; tests construct seeded or fully-scripted instances.
 - **`battleship.ApiService/Services`** - `GameService` orchestrates the engine: creates games,
   fires shots, and persists a `GameSummary` the moment a game is won. `IGameStore` holds active
   games **in memory** (a `ConcurrentDictionary`).
 - **`battleship.ApiService/Persistence`** - `GameDbContext` + `GameSummary` entity (EF Core).
-  Wired through Aspire's `AddNpgsqlDbContext` when Postgres is reachable (migrations applied
-  automatically at startup via `Database.Migrate()`), or SQLite (`Database.EnsureCreated()`) as
-  a no-Docker fallback.
+  Wired through Aspire's `AddNpgsqlDbContext` with `EnableRetryOnFailure` when a `battleshipdb`
+  connection string is configured (migrations applied automatically at startup via
+  `Database.Migrate()`), or SQLite (`Database.EnsureCreated()`) as a no-Docker fallback.
 - **`battleship.ApiService/Controllers`** - thin HTTP adapters. `GameController` translates
   requests to `IGameService` calls and maps exceptions to status codes.
 - **`battleship.Web`** - Blazor Server page. Creates a game on load, renders the board from
@@ -64,14 +79,15 @@ layers, using EF Core's InMemory provider for persistence tests instead of a rea
 ## API
 
 - `POST /games` - `{ boardSize?: number }` (default 10). Returns `{ gameId, boardSize }`. 400 if
-  `boardSize` is too small for the fleet.
+  `boardSize` is too small for the fleet. Whether ships can be placed touching each other
+  (including diagonally) is controlled by `GameConfig:AllowAdjacentShips` in config.
 - `POST /games/{id}/shots` - `{ x, y }` (x → column, y → row). Returns
   `{ result, sunkShip, shotsFired, shipsRemaining, gameWon }`. 404 unknown game, 400 out of
   bounds, 409 if the game is already won. Firing the same cell twice is **idempotent** — it
   returns the same outcome and doesn't double-count the shot, rather than being rejected.
 - `GET /games/{id}` - public state for rehydration: `{ gameId, boardSize, shotsFired,
   shipsRemaining, gameWon, grid }`. 404 if unknown.
-- `GET /summaries` - completed games, newest first.
+- `GET /summaries` - completed games, sorted by fewest shots first (best score first).
 
 ## How randomness is made testable
 
@@ -98,8 +114,9 @@ public API.
 - **Active games are in-memory only.** Restarting the API loses in-progress games (completed
   summaries are unaffected, since those are persisted).
 - **Configurable board size, but not a configurable fleet.** `POST /games` accepts a custom
-  `boardSize`; the fleet is always the classic 5-ship set (`Fleet.cs`). Custom fleets, a
-  no-adjacency placement rule, and a sorted leaderboard UI were all considered nice-to-haves and
-  intentionally not implemented.
+  `boardSize`; the fleet is always the classic 5-ship set (`Fleet.cs`). Custom fleets were
+  considered a nice-to-have and intentionally not implemented.
 - **No idempotency-key header on shots.** Idempotency is already achieved structurally (firing the
   same cell twice is a no-op beyond the first time), just not via an explicit client-supplied key.
+- **Board size is not configurable via the front end** - Ideally, the user would be able to provide the board size
+before the game starts. For simplicity, that is not implemented.

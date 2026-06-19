@@ -3,7 +3,6 @@ using battleship.ApiService.Persistence;
 using battleship.ApiService.Randomness;
 using battleship.ApiService.Services;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -18,14 +17,16 @@ builder.Services.AddOpenApi();
 
 builder.Services.AddControllers();
 
-// Falls back to a local SQLite file when the Postgres database isn't reachable
+// Check if a postgres connection string is provided in the config, if not fall back to a sqlite db file
 var postgresConnectionString = builder.Configuration.GetConnectionString("battleshipdb");
-var postgresAvailable = postgresConnectionString is not null
-    && CanConnectToPostgres(postgresConnectionString, TimeSpan.FromSeconds(2));
 
-if (postgresAvailable)
+if (postgresConnectionString is not null)
 {
-    builder.AddNpgsqlDbContext<GameDbContext>("battleshipdb");
+    builder.AddNpgsqlDbContext<GameDbContext>("battleshipdb", configureDbContextOptions: options =>
+        options.UseNpgsql(npgsql => npgsql.EnableRetryOnFailure(
+            maxRetryCount: 5,
+            maxRetryDelay: TimeSpan.FromSeconds(10),
+            errorCodesToAdd: null)));
 }
 else
 {
@@ -46,7 +47,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<GameDbContext>();
 
-    if (postgresAvailable)
+    if (db.Database.IsNpgsql())
         db.Database.Migrate();
     else
         db.Database.EnsureCreated();
@@ -65,19 +66,3 @@ app.MapDefaultEndpoints();
 app.MapControllers();
 
 app.Run();
-return;
-
-static bool CanConnectToPostgres(string connectionString, TimeSpan timeout)
-{
-    try
-    {
-        var csb = new NpgsqlConnectionStringBuilder(connectionString) { Timeout = (int)timeout.TotalSeconds };
-        using var connection = new NpgsqlConnection(csb.ConnectionString);
-        connection.Open();
-        return true;
-    }
-    catch
-    {
-        return false;
-    }
-}

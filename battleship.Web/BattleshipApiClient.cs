@@ -2,9 +2,9 @@ namespace battleship.Web;
 
 public class BattleshipApiClient(HttpClient httpClient)
 {
-    public async Task<CreateGameResponse> CreateGameAsync(CancellationToken ct = default)
+    public async Task<CreateGameResponse> CreateGameAsync(int boardSize = 10, CancellationToken ct = default)
     {
-        var response = await httpClient.PostAsJsonAsync("/games", new { }, ct);
+        var response = await httpClient.PostAsJsonAsync("/games", new { boardSize }, ct);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<CreateGameResponse>(ct))!;
     }
