@@ -148,7 +148,12 @@ else
         background-color: #ff6b6b;
         cursor: default;
     }
-    
+
+    .cell-sunk {
+        background-color: #8b0000;
+        cursor: default;
+    }
+
     .leaderboard-container {
         padding-top: 32px;
         text-align: center;
@@ -244,7 +249,8 @@ else
     private static string CellClass(CellState state) => state switch
     {
         CellState.Miss => "cell-miss",
-        CellState.Hit or CellState.Sunk => "cell-hit",
+        CellState.Hit => "cell-hit",
+        CellState.Sunk => "cell-sunk",
         _ => "cell-water"
     };
 }

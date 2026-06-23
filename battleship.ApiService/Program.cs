@@ -34,11 +34,12 @@ else
     builder.Services.AddDbContext<GameDbContext>(o => o.UseSqlite($"Data Source={sqlitePath}"));
 }
 
-var gameConfig = builder.Configuration.GetSection("GameConfig").Get<GameConfig>();
-builder.Services.AddSingleton(gameConfig!);
+var gameConfig = builder.Configuration.GetSection("GameConfig").Get<GameConfig>() ?? new GameConfig();
+builder.Services.AddSingleton(gameConfig);
 
 builder.Services.AddSingleton<IRandomNumberGenerator, SystemRandomNumberGenerator>();
 builder.Services.AddSingleton<IGameStore, InMemoryGameStore>();
+builder.Services.AddSingleton<IBoardService, BoardService>();
 builder.Services.AddScoped<IGameService, GameService>();
 
 var app = builder.Build();

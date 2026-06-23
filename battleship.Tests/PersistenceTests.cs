@@ -17,9 +17,9 @@ public class PersistenceTests
 
         // System.Random with a given seed always produces the same sequence, so placing a
         // fleet on a throwaway probe board with a freshly-seeded RNG tells us exactly where
-        // GameService's own freshly-seeded RNG will place the same fleet.
-        var probeBoard = new Board(boardSize);
-        probeBoard.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(seed));
+        // GameService's own freshly-seeded BoardService will place the same fleet.
+        var probeBoard = new BoardService(new SystemRandomNumberGenerator(seed), new GameConfig())
+            .GenerateBoard(boardSize, Fleet.Classic());
         var allShipPositions = probeBoard.Ships.SelectMany(s => s.Positions).ToList();
 
         var dbOptions = new DbContextOptionsBuilder<GameDbContext>()
@@ -27,8 +27,9 @@ public class PersistenceTests
             .Options;
         await using var db = new GameDbContext(dbOptions);
 
-        var gameService = new GameService(new InMemoryGameStore(), new SystemRandomNumberGenerator(seed), db, new GameConfig());
-        var game = gameService.CreateGame(boardSize);
+        var boardService = new BoardService(new SystemRandomNumberGenerator(seed), new GameConfig());
+        var gameService = new GameService(new InMemoryGameStore(), boardService, db);
+        var game = gameService.CreateGame(boardSize, Fleet.Classic());
 
         ShotResult? lastResult = null;
         foreach (var position in allShipPositions)
@@ -51,10 +52,11 @@ public class PersistenceTests
         var dbOptions = new DbContextOptionsBuilder<GameDbContext>()
             .UseInMemoryDatabase(Guid.NewGuid().ToString())
             .Options;
-        using var db = new GameDbContext(dbOptions);
+        await using var db = new GameDbContext(dbOptions);
 
-        var gameService = new GameService(new InMemoryGameStore(), new SystemRandomNumberGenerator(1), db, new GameConfig());
-        var game = gameService.CreateGame(10);
+        var boardService = new BoardService(new SystemRandomNumberGenerator(1), new GameConfig());
+        var gameService = new GameService(new InMemoryGameStore(), boardService, db);
+        var game = gameService.CreateGame(10, Fleet.Classic());
 
         await gameService.FireShotAsync(game.Id, new Position(0, 0));
 

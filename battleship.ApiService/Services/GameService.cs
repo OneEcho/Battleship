@@ -1,47 +1,60 @@
-using battleship.ApiService.Configuration;
 using battleship.ApiService.Models;
 using battleship.ApiService.Persistence;
-using battleship.ApiService.Randomness;
 
 namespace battleship.ApiService.Services;
 
-public class GameService(IGameStore gameStore, IRandomNumberGenerator rng, GameDbContext db, GameConfig config) : IGameService
+public class GameService(IGameStore gameStore, IBoardService boardService, GameDbContext db) : IGameService
 {
     private const int DefaultBoardSize = 10;
+    private readonly IReadOnlyList<ShipSpec> _defaultShipSpecs = Fleet.Classic();
 
-    public Game CreateGame(int? boardSize)
+    public Game CreateGame(int? boardSize, IReadOnlyList<ShipSpec>? shipSpecs)
     {
-        var fleet = Fleet.Classic();
-        var size = boardSize ?? DefaultBoardSize;
-        var longestShipLength = fleet.Max(s => s.Length);
+        var board = boardService.GenerateBoard(boardSize ?? DefaultBoardSize, shipSpecs ?? _defaultShipSpecs);
 
-        if (size < longestShipLength)
-            throw new ArgumentOutOfRangeException(nameof(boardSize),
-                $"Board size must be at least {longestShipLength} to fit the fleet.");
-
-        var game = new Game(Guid.NewGuid(), size, fleet, rng, config.AllowAdjacentShips);
-        gameStore.Add(game);
-        return game;
+        var newGame = new Game(board);
+        
+        gameStore.Add(newGame);
+        
+        return newGame;
     }
 
     public async Task<ShotResult> FireShotAsync(Guid gameId, Position position)
     {
         var game = gameStore.Get(gameId) ?? throw new GameNotFoundException(gameId);
-        var result = game.Fire(position);
+
+        if (!game.Board.InBounds(position))
+            throw new ArgumentOutOfRangeException(nameof(position), "Shot is outside the board.");
+
+        if (game.Board.Ships.All(ship => ship.IsSunk))
+            throw new InvalidOperationException("Game is already won.");
+
+        var isNewShot = game.ShotRecord.Add(position);
+        var ship = game.Board.ShipAt(position);
+
+        if (ship is not null && isNewShot)
+            ship.RegisterHit(position);
+
+        var outcome = ship is null ? ShotOutcome.Miss
+            : ship.IsSunk ? ShotOutcome.Sunk
+            : ShotOutcome.Hit;
+
+        var result = new ShotResult(outcome, outcome == ShotOutcome.Sunk ? ship!.Name : null, game.ShotRecord.Count,
+            game.Board.Ships.Count(s => !s.IsSunk), game.Board.Ships.All(s => s.IsSunk));
 
         if (result.GameWon)
         {
-            db.GameSummaries.Add(new GameSummary
+            db.GameSummaries.Add(new GameSummary()
             {
                 GameId = game.Id,
-                BoardSize = game.BoardSize,
-                ShipCount = game.ShipCount,
-                TotalShots = result.ShotsFired,
-                CompletedAtUtc = game.CompletedAtUtc!.Value
+                BoardSize = game.Board.Size,
+                CompletedAtUtc = DateTime.UtcNow,
+                ShipCount = game.Board.Ships.Count,
+                TotalShots = game.ShotRecord.Count
             });
             await db.SaveChangesAsync();
         }
-
+        
         return result;
     }
 

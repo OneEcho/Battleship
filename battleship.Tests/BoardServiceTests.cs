@@ -1,18 +1,20 @@
+using battleship.ApiService.Configuration;
 using battleship.ApiService.Models;
 using battleship.ApiService.Randomness;
+using battleship.ApiService.Services;
 
 namespace battleship.Tests;
 
-public class PlacementTests
+public class BoardServiceTests
 {
     [TestCase(1)]
     [TestCase(2)]
     [TestCase(42)]
     [TestCase(12345)]
-    public void PlaceFleet_AllShipsAreInBounds(int seed)
+    public void GenerateBoard_AllShipsAreInBounds(int seed)
     {
-        var board = new Board(10);
-        board.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(seed));
+        var boardService = new BoardService(new SystemRandomNumberGenerator(seed), new GameConfig());
+        var board = boardService.GenerateBoard(10, Fleet.Classic());
 
         foreach (var ship in board.Ships)
         {
@@ -28,10 +30,10 @@ public class PlacementTests
     [TestCase(2)]
     [TestCase(42)]
     [TestCase(12345)]
-    public void PlaceFleet_NoTwoShipsOverlap(int seed)
+    public void GenerateBoard_NoTwoShipsOverlap(int seed)
     {
-        var board = new Board(10);
-        board.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(seed));
+        var boardService = new BoardService(new SystemRandomNumberGenerator(seed), new GameConfig());
+        var board = boardService.GenerateBoard(10, Fleet.Classic());
 
         var allPositions = board.Ships.SelectMany(s => s.Positions).ToList();
         var distinctPositions = allPositions.Distinct().ToList();
@@ -41,10 +43,10 @@ public class PlacementTests
     }
 
     [Test]
-    public void PlaceFleet_ProducesShipsMatchingTheRequestedSpecs()
+    public void GenerateBoard_ProducesShipsMatchingTheRequestedSpecs()
     {
-        var board = new Board(10);
-        board.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(42));
+        var boardService = new BoardService(new SystemRandomNumberGenerator(42), new GameConfig());
+        var board = boardService.GenerateBoard(10, Fleet.Classic());
 
         Assert.That(board.Ships.Count, Is.EqualTo(Fleet.Classic().Count));
         var lengths = board.Ships.Select(s => s.Length).OrderBy(l => l).ToList();
@@ -53,13 +55,13 @@ public class PlacementTests
     }
 
     [Test]
-    public void PlaceFleet_SameSeed_ProducesIdenticalPlacement()
+    public void GenerateBoard_SameSeed_ProducesIdenticalPlacement()
     {
-        var boardA = new Board(10);
-        boardA.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(777));
+        var boardServiceA = new BoardService(new SystemRandomNumberGenerator(777), new GameConfig());
+        var boardA = boardServiceA.GenerateBoard(10, Fleet.Classic());
 
-        var boardB = new Board(10);
-        boardB.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(777));
+        var boardServiceB = new BoardService(new SystemRandomNumberGenerator(777), new GameConfig());
+        var boardB = boardServiceB.GenerateBoard(10, Fleet.Classic());
 
         var positionsA = boardA.Ships
             .OrderBy(s => s.Name)
@@ -78,10 +80,11 @@ public class PlacementTests
     [TestCase(2)]
     [TestCase(42)]
     [TestCase(12345)]
-    public void PlaceFleet_WithAdjacentShipsDisallowed_NoTwoShipsTouch(int seed)
+    public void GenerateBoard_WithAdjacentShipsDisallowed_NoTwoShipsTouch(int seed)
     {
-        var board = new Board(10, allowAdjacentShips: false);
-        board.PlaceFleet(Fleet.Classic(), new SystemRandomNumberGenerator(seed));
+        var boardService = new BoardService(new SystemRandomNumberGenerator(seed),
+            new GameConfig(AllowAdjacentShips: false));
+        var board = boardService.GenerateBoard(10, Fleet.Classic());
 
         foreach (var shipA in board.Ships)
         foreach (var shipB in board.Ships)
@@ -99,5 +102,13 @@ public class PlacementTests
                     "including diagonally.");
             }
         }
+    }
+
+    [Test]
+    public void GenerateBoard_BoardSmallerThanLongestShip_Throws()
+    {
+        var boardService = new BoardService(new SystemRandomNumberGenerator(1), new GameConfig());
+
+        Assert.Throws<ArgumentOutOfRangeException>(() => boardService.GenerateBoard(2, Fleet.Classic()));
     }
 }

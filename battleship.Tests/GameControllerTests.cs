@@ -10,7 +10,7 @@ namespace battleship.Tests;
 public class GameControllerTests
 {
     private static Game CreateTestGame() =>
-        new(Guid.NewGuid(), TestFleet.BoardSize, TestFleet.Ships, TestFleet.Rng(), allowAdjacentShips: true);
+        new(TestFleet.NewBoardService().GenerateBoard(TestFleet.BoardSize, TestFleet.Ships));
 
     [Test]
     public void CreateGame_ReturnsOkWithGameDetails()
@@ -24,7 +24,7 @@ public class GameControllerTests
         Assert.That(ok, Is.Not.Null);
         var response = ok!.Value as CreateGameResponse;
         Assert.That(response!.GameId, Is.EqualTo(game.Id));
-        Assert.That(response.BoardSize, Is.EqualTo(game.BoardSize));
+        Assert.That(response.BoardSize, Is.EqualTo(game.Board.Size));
     }
 
     [Test]
@@ -35,7 +35,7 @@ public class GameControllerTests
             ExceptionToThrow = new ArgumentOutOfRangeException("boardSize")
         });
 
-        var result = controller.CreateGame(new CreateGameRequest(1));
+        var result = controller.CreateGame(new CreateGameRequest(1, null));
 
         Assert.That(result.Result, Is.InstanceOf<BadRequestObjectResult>());
     }
@@ -108,7 +108,7 @@ public class GameControllerTests
         Assert.That(ok, Is.Not.Null);
         var response = ok!.Value as GameStateResponse;
         Assert.That(response!.GameId, Is.EqualTo(game.Id));
-        Assert.That(response.BoardSize, Is.EqualTo(game.BoardSize));
+        Assert.That(response.BoardSize, Is.EqualTo(game.Board.Size));
     }
 
     [Test]

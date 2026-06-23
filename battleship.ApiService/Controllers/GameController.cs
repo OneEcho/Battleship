@@ -14,8 +14,9 @@ public class GameController(IGameService gameService) : ControllerBase
     {
         try
         {
-            var game = gameService.CreateGame(request?.BoardSize);
-            return Ok(new CreateGameResponse(game.Id, game.BoardSize));
+            
+            var game = gameService.CreateGame(request?.BoardSize, Fleet.GetFleetSpec(request?.FleetSpec));
+            return Ok(new CreateGameResponse(game.Id, game.Board.Size));
         }
         catch (ArgumentOutOfRangeException ex)
         {
@@ -61,11 +62,11 @@ public class GameController(IGameService gameService) : ControllerBase
 
             return Ok(new GameStateResponse(
                 game.Id,
-                game.BoardSize,
-                game.ShotsFired,
-                game.ShipsRemaining,
-                game.IsWon,
-                game.GetPublicGrid()));
+                game.Board.Size,
+                game.ShotRecord.Count,
+                game.Board.Ships.Count(s => !s.IsSunk),
+                game.Board.IsWon,
+                game.Board.GetPublicGrid(game.ShotRecord)));
         }
         catch (GameNotFoundException)
         {
