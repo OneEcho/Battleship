@@ -38,7 +38,7 @@ public class BoardServiceTests
         var allPositions = board.Ships.SelectMany(s => s.Positions).ToList();
         var distinctPositions = allPositions.Distinct().ToList();
 
-        Assert.That(distinctPositions.Count, Is.EqualTo(allPositions.Count),
+        Assert.That(distinctPositions, Has.Count.EqualTo(allPositions.Count),
             "Two or more ships occupy the same cell.");
     }
 
@@ -48,7 +48,7 @@ public class BoardServiceTests
         var boardService = new BoardService(new SystemRandomNumberGenerator(42), new GameConfig());
         var board = boardService.GenerateBoard(10, Fleet.Classic());
 
-        Assert.That(board.Ships.Count, Is.EqualTo(Fleet.Classic().Count));
+        Assert.That(board.Ships, Has.Count.EqualTo(Fleet.Classic().Count));
         var lengths = board.Ships.Select(s => s.Length).OrderBy(l => l).ToList();
         var expectedLengths = Fleet.Classic().Select(s => s.Length).OrderBy(l => l).ToList();
         Assert.That(lengths, Is.EqualTo(expectedLengths));

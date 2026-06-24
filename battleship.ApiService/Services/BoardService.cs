@@ -41,6 +41,7 @@ public class BoardService : IBoardService
         for (var attempt = 0; attempt < MaxPlacementAttemptsPerShip; attempt++)
         {
             var horizontal = _rng.Next(0, 2) == 0;
+            
             var maxRow = horizontal ? board.Size - 1 : board.Size - spec.Length;
             var maxCol = horizontal ? board.Size - spec.Length : board.Size - 1;
 

@@ -17,7 +17,7 @@ public class GameServiceTests
 
     private static Game CreateTestGame(GameService service) =>
         service.CreateGame(TestFleet.BoardSize, TestFleet.Ships);
-
+    
     [Test]
     public async Task FireShotAsync_OnEmptyCell_ReturnsMiss()
     {
@@ -26,22 +26,28 @@ public class GameServiceTests
 
         var result = await service.FireShotAsync(game.Id, new Position(5, 5));
 
-        Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Miss));
-        Assert.That(result.SunkShipName, Is.Null);
-        Assert.That(result.GameWon, Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Miss));
+            Assert.That(result.SunkShipName, Is.Null);
+            Assert.That(result.GameWon, Is.False);
+        }
     }
 
     [Test]
-    public async Task FireShotAsync_OnShipCell_ReturnsHit_WhenShipNotFullyHitYet()
+    public async Task FireShotAsync_OnShipCell_ReturnsHit_WhenShipNotFullySunkYet()
     {
         var service = CreateService();
         var game = CreateTestGame(service);
 
         var result = await service.FireShotAsync(game.Id, TestFleet.SkiffCellA);
 
-        Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Hit));
-        Assert.That(result.SunkShipName, Is.Null);
-        Assert.That(result.GameWon, Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Hit));
+            Assert.That(result.SunkShipName, Is.Null);
+            Assert.That(result.GameWon, Is.False);
+        }
     }
 
     [Test]
@@ -53,9 +59,12 @@ public class GameServiceTests
         await service.FireShotAsync(game.Id, TestFleet.SkiffCellA);
         var result = await service.FireShotAsync(game.Id, TestFleet.SkiffCellB);
 
-        Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Sunk));
-        Assert.That(result.SunkShipName, Is.EqualTo("Skiff"));
-        Assert.That(result.GameWon, Is.False);
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Sunk));
+            Assert.That(result.SunkShipName, Is.EqualTo("Skiff"));
+            Assert.That(result.GameWon, Is.False);
+        }
     }
 
     [Test]
@@ -68,10 +77,13 @@ public class GameServiceTests
         await service.FireShotAsync(game.Id, TestFleet.SkiffCellB);
         var result = await service.FireShotAsync(game.Id, TestFleet.TugCell);
 
-        Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Sunk));
-        Assert.That(result.SunkShipName, Is.EqualTo("Tug"));
-        Assert.That(result.GameWon, Is.True);
-        Assert.That(result.ShipsRemaining, Is.EqualTo(0));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.Outcome, Is.EqualTo(ShotOutcome.Sunk));
+            Assert.That(result.SunkShipName, Is.EqualTo("Tug"));
+            Assert.That(result.GameWon, Is.True);
+            Assert.That(result.ShipsRemaining, Is.EqualTo(0));
+        }
     }
 
     [Test]
@@ -83,8 +95,11 @@ public class GameServiceTests
         await service.FireShotAsync(game.Id, new Position(5, 5)); // miss
         var result = await service.FireShotAsync(game.Id, TestFleet.SkiffCellA); // hit
 
-        Assert.That(result.ShotsFired, Is.EqualTo(2));
-        Assert.That(result.ShipsRemaining, Is.EqualTo(2)); // Skiff not sunk yet, Tug untouched
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(result.ShotsFired, Is.EqualTo(2));
+            Assert.That(result.ShipsRemaining, Is.EqualTo(2)); // Skiff not sunk yet, Tug untouched
+        }
     }
 
     [Test]
@@ -108,8 +123,11 @@ public class GameServiceTests
         var first = await service.FireShotAsync(game.Id, TestFleet.SkiffCellA);
         var second = await service.FireShotAsync(game.Id, TestFleet.SkiffCellA);
 
-        Assert.That(second.Outcome, Is.EqualTo(first.Outcome));
-        Assert.That(second.ShotsFired, Is.EqualTo(1));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(second.Outcome, Is.EqualTo(first.Outcome));
+            Assert.That(second.ShotsFired, Is.EqualTo(1));
+        }
     }
 
     [Test]
@@ -147,7 +165,10 @@ public class GameServiceTests
 
         var game = service.CreateGame(null, null);
 
-        Assert.That(game.Board.Size, Is.EqualTo(10));
-        Assert.That(game.Board.Ships.Count, Is.EqualTo(Fleet.Classic().Count));
+        using (Assert.EnterMultipleScope())
+        {
+            Assert.That(game.Board.Size, Is.EqualTo(10));
+            Assert.That(game.Board.Ships.Count, Is.EqualTo(Fleet.Classic().Count));
+        }
     }
 }

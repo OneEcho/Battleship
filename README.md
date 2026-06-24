@@ -68,7 +68,7 @@ EF Core's InMemory provider is used in place of a real database wherever persist
 ## Architecture
 
 - **`battleship.ApiService/Models`** — plain data classes. `Board` knows its size and which ships are placed on it. `Game` holds a `Board` and the set of positions that have been fired at. Neither contains logic.
-- **`battleship.ApiService/Randomness`** — `IRandomNumberGenerator` abstraction. The app uses `Random.Shared`; tests use seeded or fully-scripted instances.
+- **`battleship.ApiService/Randomness`** — `IRandomNumberGenerator` abstraction. The app uses `Random.Shared`; tests use seeded instances for deterministic placement.
 - **`battleship.ApiService/Services`** — `BoardService` places a fleet randomly on a board. `GameService` orchestrates the engine: creates games, fires shots, and persists a `GameSummary` the moment a game is won. `IGameStore` holds active games **in memory** (a `ConcurrentDictionary`).
 - **`battleship.ApiService/Persistence`** — `GameDbContext` + `GameSummary` entity (EF Core). Wired through Aspire's `AddNpgsqlDbContext` with `EnableRetryOnFailure` when a `battleshipdb` connection string is configured (migrations applied automatically at startup via `Database.Migrate()`), or SQLite (`Database.EnsureCreated()`) as a no-Docker fallback.
 - **`battleship.ApiService/Controllers`** — thin HTTP adapters. `GameController` translates requests to `IGameService` calls and maps exceptions to status codes.
@@ -83,12 +83,12 @@ EF Core's InMemory provider is used in place of a real database wherever persist
 
 ## How randomness is made testable
 
-`BoardService` depends only on `IRandomNumberGenerator`, never on `System.Random` directly. Tests control placement two ways:
+`BoardService` depends only on `IRandomNumberGenerator`, never on `System.Random` directly, so placement is deterministic under test:
 
-1. **Seeded** (`BoardServiceTests`) — `new SystemRandomNumberGenerator(seed)` produces the same placement every time, so bounds/overlap/determinism can be asserted across multiple seeds.
-2. **Fully scripted** (`GameServiceTests`) — `ScriptedRandomNumberGenerator` returns an exact pre-recorded sequence of values, forcing a tiny 2-ship fleet to known coordinates so shot resolution and edge cases can be tested against exact cells.
+- **Seeded RNG** (`BoardServiceTests`) — `new SystemRandomNumberGenerator(seed)` produces the same placement every time, so bounds/overlap/adjacency can be asserted across multiple seeds. `GenerateBoard_SameSeed_ProducesIdenticalPlacement` proves the determinism directly.
+- **Probe board** (`PersistenceTests`) — two `BoardService` instances constructed with the same seed produce identical placements, so a throwaway "probe" board reveals exactly where a real game's ships will be — letting the test play a game to completion without exposing ship positions through the API.
 
-The persistence test uses a third technique: two `BoardService` instances constructed with the same seed produce identical placements, so a "probe" board reveals exactly where a real game's ships will be — without exposing ship positions through the API.
+Shot resolution is a separate concern, tested separately: `GameServiceTests` mocks `IBoardService` (with [Moq](https://github.com/devlooped/moq)) to return a board with the fleet at known coordinates, so miss/hit/sunk/win and edge cases are asserted against fixed cells without involving randomness at all. `GameControllerTests` likewise mocks `IGameService` to verify HTTP mapping in isolation.
 
 ## Tradeoffs and things left out
 

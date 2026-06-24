@@ -4,19 +4,22 @@ using battleship.ApiService.Models;
 using battleship.ApiService.Services;
 using battleship.Tests.Fakes;
 using Microsoft.AspNetCore.Mvc;
+using Moq;
 
 namespace battleship.Tests;
 
 public class GameControllerTests
 {
-    private static Game CreateTestGame() =>
-        new(TestFleet.NewBoardService().GenerateBoard(TestFleet.BoardSize, TestFleet.Ships));
+    private static Game CreateTestGame() => new(TestFleet.KnownBoard());
 
     [Test]
     public void CreateGame_ReturnsOkWithGameDetails()
     {
         var game = CreateTestGame();
-        var controller = new GameController(new FakeGameService { GameToReturn = game });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.CreateGame(It.IsAny<int?>(), It.IsAny<IReadOnlyList<ShipSpec>>()))
+            .Returns(game);
+        var controller = new GameController(service.Object);
 
         var result = controller.CreateGame(null);
 
@@ -30,10 +33,10 @@ public class GameControllerTests
     [Test]
     public void CreateGame_BoardTooSmall_ReturnsBadRequest()
     {
-        var controller = new GameController(new FakeGameService
-        {
-            ExceptionToThrow = new ArgumentOutOfRangeException("boardSize")
-        });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.CreateGame(It.IsAny<int?>(), It.IsAny<IReadOnlyList<ShipSpec>>()))
+            .Throws(new ArgumentOutOfRangeException("boardSize"));
+        var controller = new GameController(service.Object);
 
         var result = controller.CreateGame(new CreateGameRequest(1, null));
 
@@ -43,10 +46,10 @@ public class GameControllerTests
     [Test]
     public async Task FireShot_ReturnsOkWithShotResult()
     {
-        var controller = new GameController(new FakeGameService
-        {
-            ShotResultToReturn = new ShotResult(ShotOutcome.Hit, null, 1, 5, false)
-        });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.FireShotAsync(It.IsAny<Guid>(), It.IsAny<Position>()))
+            .ReturnsAsync(new ShotResult(ShotOutcome.Hit, null, 1, 5, false));
+        var controller = new GameController(service.Object);
 
         var result = await controller.FireShot(Guid.NewGuid(), new FireShotRequest(0, 0));
 
@@ -60,10 +63,10 @@ public class GameControllerTests
     [Test]
     public async Task FireShot_UnknownGame_ReturnsNotFound()
     {
-        var controller = new GameController(new FakeGameService
-        {
-            ExceptionToThrow = new GameNotFoundException(Guid.NewGuid())
-        });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.FireShotAsync(It.IsAny<Guid>(), It.IsAny<Position>()))
+            .ThrowsAsync(new GameNotFoundException(Guid.NewGuid()));
+        var controller = new GameController(service.Object);
 
         var result = await controller.FireShot(Guid.NewGuid(), new FireShotRequest(0, 0));
 
@@ -73,10 +76,10 @@ public class GameControllerTests
     [Test]
     public async Task FireShot_OutOfBounds_ReturnsBadRequest()
     {
-        var controller = new GameController(new FakeGameService
-        {
-            ExceptionToThrow = new ArgumentOutOfRangeException("position")
-        });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.FireShotAsync(It.IsAny<Guid>(), It.IsAny<Position>()))
+            .ThrowsAsync(new ArgumentOutOfRangeException("position"));
+        var controller = new GameController(service.Object);
 
         var result = await controller.FireShot(Guid.NewGuid(), new FireShotRequest(99, 0));
 
@@ -86,10 +89,10 @@ public class GameControllerTests
     [Test]
     public async Task FireShot_GameAlreadyWon_ReturnsConflict()
     {
-        var controller = new GameController(new FakeGameService
-        {
-            ExceptionToThrow = new InvalidOperationException("Game is already won.")
-        });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.FireShotAsync(It.IsAny<Guid>(), It.IsAny<Position>()))
+            .ThrowsAsync(new InvalidOperationException("Game is already won."));
+        var controller = new GameController(service.Object);
 
         var result = await controller.FireShot(Guid.NewGuid(), new FireShotRequest(0, 0));
 
@@ -100,7 +103,9 @@ public class GameControllerTests
     public void GetGame_ReturnsOkWithGameState()
     {
         var game = CreateTestGame();
-        var controller = new GameController(new FakeGameService { GameToReturn = game });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.GetGame(It.IsAny<Guid>())).Returns(game);
+        var controller = new GameController(service.Object);
 
         var result = controller.GetGame(game.Id);
 
@@ -114,10 +119,9 @@ public class GameControllerTests
     [Test]
     public void GetGame_UnknownGame_ReturnsNotFound()
     {
-        var controller = new GameController(new FakeGameService
-        {
-            ExceptionToThrow = new GameNotFoundException(Guid.NewGuid())
-        });
+        var service = new Mock<IGameService>();
+        service.Setup(s => s.GetGame(It.IsAny<Guid>())).Throws(new GameNotFoundException(Guid.NewGuid()));
+        var controller = new GameController(service.Object);
 
         var result = controller.GetGame(Guid.NewGuid());
 
