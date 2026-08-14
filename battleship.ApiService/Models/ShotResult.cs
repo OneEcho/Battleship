@@ -5,4 +5,4 @@ public record ShotResult(
     string? SunkShipName,
     int ShotsFired,
     int ShipsRemaining,
-    bool GameWon);
+    bool GameWon, bool GameLoss);

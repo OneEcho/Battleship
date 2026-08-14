@@ -14,7 +14,6 @@ public class GameController(IGameService gameService) : ControllerBase
     {
         try
         {
-            
             var game = gameService.CreateGame(request?.BoardSize, Fleet.GetFleetSpec(request?.FleetSpec));
             return Ok(new CreateGameResponse(game.Id, game.Board.Size));
         }
@@ -37,7 +36,8 @@ public class GameController(IGameService gameService) : ControllerBase
                 result.SunkShipName,
                 result.ShotsFired,
                 result.ShipsRemaining,
-                result.GameWon));
+                result.GameWon,
+                result.GameLoss));
         }
         catch (GameNotFoundException)
         {

@@ -37,7 +37,7 @@ public class SummariesControllerTests
     [Test]
     public async Task GetSummaries_NoCompletedGames_ReturnsEmptyList()
     {
-        using var db = CreateInMemoryDb();
+        await using var db = CreateInMemoryDb();
         var controller = new SummariesController(db);
 
         var result = await controller.GetSummaries();

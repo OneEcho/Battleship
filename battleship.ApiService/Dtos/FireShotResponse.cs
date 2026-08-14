@@ -5,4 +5,5 @@ public record FireShotResponse(
     string? SunkShip,
     int ShotsFired,
     int ShipsRemaining,
-    bool GameWon);
+    bool GameWon,
+    bool GameLoss);

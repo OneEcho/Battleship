@@ -6,8 +6,23 @@ namespace battleship.ApiService.Services;
 public class InMemoryGameStore : IGameStore
 {
     private readonly ConcurrentDictionary<Guid, Game> _games = new();
+    
+    public Guid CurrentGame { get; set; }
 
-    public void Add(Game game) => _games[game.Id] = game;
+    public void Add(Game game)
+    {
+        if (CurrentGame == Guid.Empty)
+        {
+            CurrentGame = game.Id;
+        }
+        
+        _games[game.Id] = game;
+    }
 
-    public Game? Get(Guid id) => _games.GetValueOrDefault(id);
+    public Game? Get(Guid gameId)
+    {
+        return _games.GetValueOrDefault(gameId);
+    }
+
+    public Guid GetCurrentGameId() => CurrentGame;
 }

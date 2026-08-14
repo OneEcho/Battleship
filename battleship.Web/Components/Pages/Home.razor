@@ -19,7 +19,7 @@
 
 @if (_message is not null)
 {
-    <p class="message @(_gameWon ? "message-win" : "")">@_message</p>
+    <p class="message @(_gameWon || _gameLoss ? "message-win" : "")">@_message</p>
 }
 
 
@@ -30,7 +30,7 @@
 else
 {
     <div class="board-wrapper">
-        <div class="board @(_gameWon ? "board-disabled" : "")">
+        <div class="board @(_gameWon || _gameLoss ? "board-disabled" : "")">
             @for (var row = 0; row < _boardSize; row++)
             {
                 var capturedRow = row;
@@ -169,6 +169,7 @@ else
     private int _shotsFired;
     private int _shipsRemaining;
     private bool _gameWon;
+    private bool _gameLoss;
     private bool _busy;
     private string? _message;
     private IReadOnlyList<GameSummaryResponse>? _gameSummaries; 
@@ -183,6 +184,7 @@ else
     {
         _message = null;
         _gameWon = false;
+        _gameLoss = false;
         _shotsFired = 0;
         _grid = null;
 
@@ -192,6 +194,13 @@ else
         _grid = CreateEmptyGrid(_boardSize);
 
         var state = await BattleshipApiClient.GetGameAsync(_gameId.Value);
+
+        for (var i = 0; i < _boardSize; i++)
+        for (var j = 0; j < _boardSize; j++)
+        {
+            _grid[i][j] = state.Grid[i][j];
+        }
+        _shotsFired = state.ShotsFired;
         _shipsRemaining = state.ShipsRemaining;
     }
 
@@ -218,7 +227,8 @@ else
         try
         {
             var result = await BattleshipApiClient.FireShotAsync(_gameId.Value, x: col, y: row);
-
+            Console.WriteLine(result);
+            
             _grid[row][col] = result.Result switch
             {
                 "miss" => CellState.Miss,
@@ -238,6 +248,12 @@ else
             else if (result.Result == "sunk")
             {
                 _message = $"{result.SunkShip} sunk!";
+            }
+
+            if (result.GameLoss)
+            {
+                _gameLoss = true;
+                _message = "Game loss!";
             }
         }
         finally

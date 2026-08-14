@@ -10,13 +10,21 @@ public class GameService(IGameStore gameStore, IBoardService boardService, GameD
 
     public Game CreateGame(int? boardSize, IReadOnlyList<ShipSpec>? shipSpecs)
     {
-        var board = boardService.GenerateBoard(boardSize ?? DefaultBoardSize, shipSpecs ?? _defaultShipSpecs);
+        // if there's a current game return that
+        var currentGameId = gameStore.GetCurrentGameId();
 
-        var newGame = new Game(board);
+        if (currentGameId == Guid.Empty)
+        {
+            var board = boardService.GenerateBoard(boardSize ?? DefaultBoardSize, shipSpecs ?? _defaultShipSpecs);
+
+            var newGame = new Game(board);
+            
+            gameStore.Add(newGame);
         
-        gameStore.Add(newGame);
+            return newGame;
+        }
         
-        return newGame;
+        return gameStore.Get(currentGameId);
     }
 
     public async Task<ShotResult> FireShotAsync(Guid gameId, Position position)
@@ -35,12 +43,14 @@ public class GameService(IGameStore gameStore, IBoardService boardService, GameD
         if (ship is not null && isNewShot)
             ship.RegisterHit(position);
 
+        //var isLoss = game.ShotRecord.Count >= 25;
+
         var outcome = ship is null ? ShotOutcome.Miss
             : ship.IsSunk ? ShotOutcome.Sunk
             : ShotOutcome.Hit;
 
         var result = new ShotResult(outcome, outcome == ShotOutcome.Sunk ? ship!.Name : null, game.ShotRecord.Count,
-            game.Board.Ships.Count(s => !s.IsSunk), game.Board.Ships.All(s => s.IsSunk));
+            game.Board.Ships.Count(s => !s.IsSunk), game.Board.Ships.All(s => s.IsSunk), false);
 
         if (result.GameWon)
         {

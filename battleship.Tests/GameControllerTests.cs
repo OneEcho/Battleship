@@ -48,7 +48,7 @@ public class GameControllerTests
     {
         var service = new Mock<IGameService>();
         service.Setup(s => s.FireShotAsync(It.IsAny<Guid>(), It.IsAny<Position>()))
-            .ReturnsAsync(new ShotResult(ShotOutcome.Hit, null, 1, 5, false));
+            .ReturnsAsync(new ShotResult(ShotOutcome.Hit, null, 1, 5, false, false));
         var controller = new GameController(service.Object);
 
         var result = await controller.FireShot(Guid.NewGuid(), new FireShotRequest(0, 0));

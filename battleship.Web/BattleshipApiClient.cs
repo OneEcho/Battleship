@@ -42,7 +42,7 @@ public enum CellState
 
 public record CreateGameResponse(Guid GameId, int BoardSize);
 
-public record FireShotResponse(string Result, string? SunkShip, int ShotsFired, int ShipsRemaining, bool GameWon);
+public record FireShotResponse(string Result, string? SunkShip, int ShotsFired, int ShipsRemaining, bool GameWon, bool GameLoss);
 
 public record GameStateResponse(
     Guid GameId,
